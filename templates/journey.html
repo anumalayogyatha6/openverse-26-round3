@@ -1,0 +1,250 @@
+from flask import Flask, render_template, jsonify, request
+from pathlib import Path
+from datetime import datetime, timezone
+import json
+import requests
+
+app = Flask(__name__)
+
+BASE_DIR = Path(__file__).resolve().parent
+SAFETY_FILE = BASE_DIR / "safety_data.json"
+
+HEADERS = {
+    "User-Agent": "SafeRoute/1.0 (navigation safety prototype)"
+}
+
+ALLOWED_STATES = {"andhra pradesh", "telangana"}
+ALLOWED_AMENITIES = {"police", "hospital", "pharmacy"}
+
+
+def load_safety_data():
+    """Load verified safety information from local JSON."""
+
+    if not SAFETY_FILE.exists():
+        return {
+            "version": "1.0",
+            "lastUpdated": None,
+            "areas": []
+        }
+
+    try:
+        with SAFETY_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+
+        if not isinstance(data, dict):
+            raise ValueError("Safety data must be a JSON object.")
+
+        if not isinstance(data.get("areas", []), list):
+            raise ValueError("Safety areas must be a list.")
+
+        return data
+
+    except (json.JSONDecodeError, OSError, ValueError) as error:
+        app.logger.error("Safety dataset error: %s", error)
+        raise
+
+
+@app.route("/")
+def home():
+    """Main SafeRoute map page."""
+    return render_template("index.html")
+
+
+@app.route("/journey/<journey_id>")
+def shared_journey(journey_id):
+    """Public shared journey tracking page."""
+
+    if not journey_id or len(journey_id) > 100:
+        return "Invalid journey ID", 400
+
+    return render_template(
+        "track.html",
+        journey_id=journey_id
+    )
+
+
+@app.route("/api/safety")
+def get_safety_data():
+    """Return the local verified safety dataset."""
+
+    try:
+        data = load_safety_data()
+
+        response = jsonify(data)
+        response.headers["Cache-Control"] = "no-store"
+
+        return response
+
+    except (json.JSONDecodeError, OSError, ValueError):
+        return jsonify({
+            "error": "Safety information is currently unavailable."
+        }), 500
+
+
+@app.route("/api/search")
+def search_location():
+    """Search locations within Andhra Pradesh & Telangana using Nominatim."""
+
+    query = request.args.get("q", "").strip()
+
+    if len(query) < 3:
+        return jsonify([])
+
+    if len(query) > 200:
+        return jsonify({
+            "error": "Search query is too long."
+        }), 400
+
+    try:
+        response = requests.get(
+            "https://nominatim.openstreetmap.org/search",
+            params={
+                "q": query,
+                "format": "jsonv2",
+                "limit": 12,
+                "addressdetails": 1,
+                "countrycodes": "in",
+                "viewbox": "76.70,19.95,84.85,12.60",
+                "bounded": 1,
+            },
+            headers=HEADERS,
+            timeout=10
+        )
+
+        response.raise_for_status()
+
+        results = response.json()
+        locations = []
+
+        for item in results:
+            address = item.get("address") or {}
+            state = (address.get("state") or "").strip().lower()
+            display_name = item.get("display_name", "")
+            display_lower = display_name.lower()
+
+            if state not in ALLOWED_STATES and not (
+                "andhra pradesh" in display_lower or "telangana" in display_lower
+            ):
+                continue
+
+            locations.append({
+                "name": display_name,
+                "lat": float(item["lat"]),
+                "lng": float(item["lon"])
+            })
+
+            if len(locations) >= 6:
+                break
+
+        return jsonify(locations)
+
+    except (requests.RequestException, ValueError, KeyError) as error:
+        app.logger.warning("Location search failed: %s", error)
+
+        return jsonify({
+            "error": "Location search is temporarily unavailable."
+        }), 503
+
+
+@app.route("/api/safe-places")
+def get_safe_places():
+    """Fetch nearby police stations, hospitals, and pharmacies via Overpass."""
+
+    try:
+        lat = float(request.args.get("lat", ""))
+        lng = float(request.args.get("lng", ""))
+        radius = int(request.args.get("radius", 5000))
+    except (TypeError, ValueError):
+        return jsonify({
+            "error": "Invalid coordinates or radius."
+        }), 400
+
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        return jsonify({
+            "error": "Coordinates out of range."
+        }), 400
+
+    radius = max(500, min(radius, 25000))
+
+    overpass_query = f"""
+    [out:json][timeout:15];
+    (
+      nwr["amenity"="police"](around:{radius},{lat},{lng});
+      nwr["amenity"="hospital"](around:{radius},{lat},{lng});
+      nwr["amenity"="pharmacy"](around:{radius},{lat},{lng});
+    );
+    out center 60;
+    """
+
+    try:
+        response = requests.post(
+            "https://overpass-api.de/api/interpreter",
+            data={"data": overpass_query},
+            headers=HEADERS,
+            timeout=20
+        )
+        response.raise_for_status()
+
+        elements = response.json().get("elements", [])
+        places = []
+
+        for el in elements:
+            center = el.get("center") or {}
+            el_lat = el.get("lat", center.get("lat"))
+            el_lng = el.get("lon", center.get("lon"))
+            tags = el.get("tags") or {}
+            amenity = tags.get("amenity")
+
+            if el_lat is None or el_lng is None or amenity not in ALLOWED_AMENITIES:
+                continue
+
+            places.append({
+                "id": f"{el.get('type', 'node')}-{el.get('id')}",
+                "category": amenity,
+                "name": tags.get("name") or f"Unnamed {amenity}",
+                "lat": float(el_lat),
+                "lng": float(el_lng),
+                "phone": tags.get("phone") or tags.get("contact:phone") or ""
+            })
+
+        return jsonify({"places": places})
+
+    except (requests.RequestException, ValueError, KeyError) as error:
+        app.logger.warning("Overpass safe places failed: %s", error)
+
+        return jsonify({
+            "error": "Nearby safe places are temporarily unavailable."
+        }), 503
+
+
+@app.route("/health")
+def health():
+    """Application health check."""
+
+    return jsonify({
+        "status": "running",
+        "application": "SafeRoute",
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    })
+
+
+@app.errorhandler(404)
+def not_found(error):
+    return jsonify({
+        "error": "Requested page or resource was not found."
+    }), 404
+
+
+@app.errorhandler(500)
+def server_error(error):
+    return jsonify({
+        "error": "An internal server error occurred."
+    }), 500
+
+
+if __name__ == "__main__":
+    app.run(
+        host="127.0.0.1",
+        port=5000,
+        debug=True
+    )

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <meta name="theme-color" content="#071b17">
+
+    <title>Shared Journey | SafeRoute</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css', v='20261231') }}">
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+</head>
+
+<body>
+
+    <main class="shared-page">
+
+        <header class="shared-header">
+
+            <div class="brand">
+
+                <div class="brand-icon">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+
+                <div>
+                    <h2>SafeRoute</h2>
+                    <p>Shared Journey</p>
+                </div>
+
+            </div>
+
+            <span class="live-label">
+                <span class="live-dot"></span>
+                LIVE JOURNEY
+            </span>
+
+        </header>
+
+        <section class="shared-content">
+
+            <div id="sharedMap"></div>
+
+            <div class="shared-card">
+
+                <div class="shared-card-heading">
+
+                    <div>
+                        <span class="eyebrow">JOURNEY GUARDIAN</span>
+                        <h2>Journey Tracking</h2>
+                    </div>
+
+                    <i class="fa-solid fa-route"></i>
+
+                </div>
+
+                <div class="journey-locations">
+
+                    <div>
+                        <span class="location-dot start-indicator"></span>
+
+                        <div>
+                            <small>DEPARTURE</small>
+                            <p id="trackDeparture">Loading...</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="location-dot end-indicator"></span>
+
+                        <div>
+                            <small>DESTINATION</small>
+                            <p id="trackDestination">Loading...</p>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="progress-heading">
+
+                    <strong>Journey Progress</strong>
+                    <span id="progressPercent">0%</span>
+
+                </div>
+
+                <div class="progress-track">
+                    <div id="progressBar"></div>
+                </div>
+
+                <div class="tracking-stats">
+
+                    <div>
+                        <strong id="remainingDistance">--</strong>
+                        <small>Remaining</small>
+                    </div>
+
+                    <div>
+                        <strong id="remainingTime">--</strong>
+                        <small>Time left</small>
+                    </div>
+
+                    <div>
+                        <strong id="trackETA">--</strong>
+                        <small>ETA</small>
+                    </div>
+
+                </div>
+
+                <p id="trackingMessage" class="tracking-message">
+                    Waiting for journey updates...
+                </p>
+
+                <button id="stopSharing" class="stop-button" type="button">
+
+                    <i class="fa-solid fa-stop"></i>
+                    Stop Sharing
+
+                </button>
+
+                <p class="privacy-note">
+                    This demonstration uses same-browser local
+                    synchronization. It does not provide secure
+                    cross-device live tracking.
+                </p>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script>
+        window.SAFEROUTE_JOURNEY_ID = {{ (journey_id | tojson) | replace('<', '\\u003c') }};
+    </script>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script src="{{ url_for('static', filename='track.js', v='20261231') }}"></script>
+
+</body>
+
+</html>

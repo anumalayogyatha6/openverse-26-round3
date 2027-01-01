@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#071b17">
+
+    <title>SafeRoute | Smarter Navigation</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css', v='20261231') }}">
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <link rel="preconnect" href="https://unpkg.com">
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+
+<body>
+
+    <!-- Splash Screen -->
+    <section id="splashScreen" class="splash-screen">
+
+        <div class="splash-logo">
+            <i class="fa-solid fa-shield-halved"></i>
+            <i class="fa-solid fa-location-arrow logo-small"></i>
+        </div>
+
+        <h1>Safe<span>Route</span></h1>
+
+        <p>Navigate smarter. Travel with awareness.</p>
+
+        <div class="loading-track">
+            <div class="loading-progress"></div>
+        </div>
+
+        <small>PREPARING YOUR JOURNEY</small>
+
+    </section>
+
+    <!-- Main Application -->
+    <main id="mainApp" class="main-app">
+
+        <div id="map"></div>
+
+        <!-- Clean Left Sidebar -->
+        <aside id="leftSidebar" class="left-sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div>
+                    <h3>SafeRoute</h3>
+                    <p>AP &amp; TS Navigation</p>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <button type="button" class="menu-item active" id="menuOverview">
+                    <i class="fa-solid fa-table-cells-large"></i>
+                    <span>Overview</span>
+                </button>
+
+                <div class="menu-section">Prevention</div>
+                <button type="button" class="menu-item" id="menuSmartRoute">
+                    <i class="fa-solid fa-route"></i>
+                    <span>Smart Route Planner</span>
+                </button>
+                <button type="button" class="menu-item" id="menuRiskHeatmap">
+                    <i class="fa-solid fa-traffic-light"></i>
+                    <span>Traffic Checker</span>
+                </button>
+                <button type="button" class="menu-item" id="menuSafePlaces">
+                    <i class="fa-solid fa-location-dot"></i>
+                    <span>Nearby Places</span>
+                </button>
+                <button type="button" class="menu-item" id="menuIncidentReports">
+                    <i class="fa-solid fa-file-circle-plus"></i>
+                    <span>Incident Reports</span>
+                </button>
+
+                <div class="menu-section">Protection</div>
+                <button type="button" class="menu-item" id="menuJourneyGuardian">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>Journey Guardian</span>
+                </button>
+
+                <div class="menu-section">Preferences</div>
+                <button type="button" class="menu-item" id="menuSettings">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>Settings</span>
+                </button>
+            </nav>
+
+            <div class="connection-card">
+                <div class="connection-top">
+                    <span class="connection-label">
+                        <i class="fa-solid fa-wifi"></i>
+                        <span id="connectionStatusText">Online</span>
+                    </span>
+                    <label class="switch">
+                        <input type="checkbox" id="onlineToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <small>Simulated connection. Turn off to see how alerts are stored.</small>
+            </div>
+        </aside>
+
+        <!-- Sidebar Toggle Button -->
+        <button id="sidebarToggle" class="sidebar-toggle" title="Toggle menu" aria-label="Toggle menu">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+
+        <!-- Search Panel -->
+        <section class="search-panel">
+
+            <div class="brand">
+                <div class="brand-left">
+                    <div class="brand-icon">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+
+                    <div>
+                        <h2>SafeRoute</h2>
+                        <p>Navigate with awareness</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Arrival location (top, with Current Location button) -->
+            <div class="search-input-wrapper">
+
+                <div class="location-indicator end-indicator"></div>
+
+                <div class="input-container">
+                    <label for="destination">Arrival location</label>
+
+                    <input
+                        type="text"
+                        id="destination"
+                        placeholder="Where do you want to go?"
+                        autocomplete="off"
+                    >
+
+                    <div id="destinationSuggestions"
+                         class="suggestions"></div>
+                </div>
+
+                <button id="useCurrentLocation"
+                        class="location-button"
+                        title="Use current location as arrival"
+                        aria-label="Use current location as arrival">
+
+                    <i class="fa-solid fa-crosshairs"></i>
+
+                </button>
+
+            </div>
+
+            <div class="search-divider"></div>
+
+            <!-- Departure location (bottom, manual input only) -->
+            <div class="search-input-wrapper">
+
+                <div class="location-indicator start-indicator"></div>
+
+                <div class="input-container">
+                    <label for="departure">Departure location</label>
+
+                    <input
+                        type="text"
+                        id="departure"
+                        placeholder="Choose starting point"
+                        autocomplete="off"
+                    >
+
+                    <div id="departureSuggestions"
+                         class="suggestions"></div>
+                </div>
+
+            </div>
+
+            <button id="findRoute" class="primary-button">
+                <i class="fa-solid fa-route"></i>
+                Find SafeRoute
+            </button>
+
+            <p class="search-note">
+                <i class="fa-solid fa-circle-info"></i>
+                Safety indicators are based on available verified records.
+            </p>
+
+        </section>
+
+        <!-- Traffic Checker Panel -->
+        <section id="trafficPanel" class="traffic-panel hidden">
+            <div class="traffic-pill-bar">
+                <i class="fa-solid fa-magnifying-glass traffic-pill-icon"></i>
+                <input
+                    type="text"
+                    id="trafficSearchInput"
+                    placeholder="Search place for traffic..."
+                    autocomplete="off"
+                >
+                <button type="button"
+                        id="trafficSubmitSearch"
+                        class="traffic-pill-btn"
+                        title="Check traffic"
+                        aria-label="Check traffic">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </button>
+                <button type="button"
+                        id="trafficGoDirections"
+                        class="traffic-pill-dir-btn"
+                        title="Directions from current location"
+                        aria-label="Directions from current location">
+                    <i class="fa-solid fa-diamond-turn-right"></i>
+                </button>
+                <button type="button"
+                        id="closeTrafficPanel"
+                        class="traffic-pill-close"
+                        title="Close Traffic Checker"
+                        aria-label="Close Traffic Checker">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+                <div id="trafficSuggestions" class="suggestions"></div>
+            </div>
+
+            <div class="traffic-mini-actions">
+                <button type="button" id="trafficUseGps" class="traffic-chip">
+                    <i class="fa-solid fa-location-crosshairs"></i> Current GPS
+                </button>
+                <button type="button" id="trafficToggleLayer" class="traffic-chip">
+                    <i class="fa-solid fa-layer-group"></i> Show Overlay
+                </button>
+            </div>
+
+            <div class="overview-card" id="trafficResultCard">
+                <div class="traffic-score-head">
+                    <div>
+                        <strong id="trafficAreaTitle">Search an area to check traffic</strong>
+                        <p class="traffic-status-line" id="trafficStatusBadge">No check run yet</p>
+                    </div>
+                    <div class="traffic-score-badge">
+                        <strong id="trafficScoreValue">—</strong>
+                        <small>/100 traffic</small>
+                    </div>
+                </div>
+                <div class="traffic-metrics" id="trafficMetrics">
+                    <div><small>Current</small><strong id="trafficCurrentSpeed">—</strong></div>
+                    <div><small>Free-Flow</small><strong id="trafficFreeFlowSpeed">—</strong></div>
+                    <div><small>Delay</small><strong id="trafficJamFactor">—</strong></div>
+                </div>
+                <button type="button" id="trafficStartNavBtn" class="primary-button hidden">
+                    <i class="fa-solid fa-location-arrow"></i> Go to Directions &amp; Navigate
+                </button>
+            </div>
+        </section>
+
+        <!-- Overview Panel -->
+        <section id="overviewPanel" class="overview-panel hidden">
+            <div class="overview-header">
+                <div>
+                    <span class="eyebrow">OVERVIEW</span>
+                    <h3>Your SafeRoute Summary</h3>
+                </div>
+                <button id="closeOverview" class="close-button" aria-label="Close overview">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="overview-card profile-card">
+                <div class="profile-avatar">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+                <div>
+                    <strong id="profileName">Muddu Sathwick Sai</strong>
+                    <p id="profileRole">Vizianagaram, Andhra Pradesh</p>
+                </div>
+            </div>
+
+            <div class="overview-search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input
+                    type="text"
+                    id="nearbySearchInput"
+                    placeholder="Search nearby hospitals, police, petrol..."
+                    autocomplete="off"
+                >
+                <div id="nearbySuggestions" class="suggestions"></div>
+            </div>
+
+            <div class="overview-card trip-summary">
+                <div class="trip-row">
+                    <span class="location-indicator end-indicator"></span>
+                    <div>
+                        <small>ARRIVAL</small>
+                        <p id="overviewArrival">Not selected yet</p>
+                    </div>
+                </div>
+                <div class="trip-row">
+                    <span class="location-indicator start-indicator"></span>
+                    <div>
+                        <small>DEPARTURE</small>
+                        <p id="overviewDeparture">Not selected yet</p>
+                    </div>
+                </div>
+            </div>
+
+            <button id="overviewCurrentLocation" class="primary-button">
+                <i class="fa-solid fa-location-crosshairs"></i>
+                View My Current Location
+            </button>
+        </section>
+
+        <!-- Settings Modal (Indian Languages Only) -->
+        <div id="settingsOverlay" class="panel-overlay"></div>
+        <section id="settingsPanel" class="settings-panel hidden" aria-label="Language Settings">
+            <div class="overview-header">
+                <div>
+                    <span class="eyebrow">PREFERENCES</span>
+                    <h3 id="settingsTitle">Language Preferences</h3>
+                </div>
+                <button id="closeSettings" class="close-button" aria-label="Close settings">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="settings-note" id="settingsDesc">
+                Choose an Indian language for SafeRoute labels and route summaries.
+            </p>
+            <label for="langSelect" class="settings-label" id="langLabel">Indian Language</label>
+            <select id="langSelect" class="lang-select">
+                <option value="en">English (India)</option>
+                <option value="te">తెలుగు (Telugu)</option>
+                <option value="hi">हिन्दी (Hindi)</option>
+                <option value="ta">தமிழ் (Tamil)</option>
+                <option value="kn">ಕನ್ನಡ (Kannada)</option>
+                <option value="ml">മലയാളം (Malayalam)</option>
+                <option value="mr">मराठी (Marathi)</option>
+                <option value="bn">বাংলা (Bengali)</option>
+                <option value="gu">ગુજરાતી (Gujarati)</option>
+            </select>
+        </section>
+
+        <!-- Map Controls -->
+        <div class="map-controls">
+            <button id="recenterButton"
+                    class="map-control"
+                    title="Current location"
+                    aria-label="Current location">
+                <i class="fa-solid fa-location-crosshairs"></i>
+            </button>
+        </div>
+
+        <!-- Route Details -->
+        <section id="routeCard" class="route-card hidden">
+            <button id="closeRoute" class="close-button" aria-label="Close route">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div class="route-heading">
+                <div>
+                    <span class="eyebrow">YOUR JOURNEY</span>
+                    <h3>Route Information</h3>
+                </div>
+
+                <span class="route-status">
+                    <i class="fa-solid fa-circle-check"></i>
+                    Route ready
+                </span>
+            </div>
+
+            <div class="mode-switcher" role="group" aria-label="Travel mode">
+                <button type="button" class="mode-pill active" data-mode="driving" id="modeCar">
+                    <i class="fa-solid fa-car"></i>
+                    <span id="modeCarLabel">Car</span>
+                    <small id="modeCarMeta">--</small>
+                </button>
+                <button type="button" class="mode-pill" data-mode="cycling" id="modeBike">
+                    <i class="fa-solid fa-motorcycle"></i>
+                    <span id="modeBikeLabel">Bike</span>
+                    <small id="modeBikeMeta">--</small>
+                </button>
+                <button type="button" class="mode-pill" data-mode="foot" id="modeWalk">
+                    <i class="fa-solid fa-person-walking"></i>
+                    <span id="modeWalkLabel">Walk</span>
+                    <small id="modeWalkMeta">--</small>
+                </button>
+            </div>
+
+            <div id="routeOptionsList" class="route-options-list"></div>
+
+            <div class="route-stats">
+                <div><i class="fa-solid fa-road"></i><strong id="distanceValue">--</strong><small>Distance</small></div>
+                <div><i class="fa-regular fa-clock"></i><strong id="durationValue">--</strong><small>Travel time</small></div>
+                <div><i class="fa-solid fa-flag-checkered"></i><strong id="etaValue">--</strong><small>Estimated arrival</small></div>
+            </div>
+
+            <div id="routeSafetyBox" class="route-safety-box hidden">
+                <div class="safety-score-row">
+                    <div class="safety-ring-wrap">
+                        <svg class="safety-ring" viewBox="0 0 72 72" aria-hidden="true">
+                            <circle class="safety-ring-track" cx="36" cy="36" r="29"></circle>
+                            <circle id="safetyRingProgress" class="safety-ring-progress" cx="36" cy="36" r="29"></circle>
+                        </svg>
+                        <strong id="safetyScoreValue">--</strong>
+                    </div>
+
+                    <div class="safety-score-meta">
+                        <span class="eyebrow">ROUTE SAFETY SCORE</span>
+                        <div id="safetyBandLabel" class="safety-band-label">Data unavailable</div>
+                        <div class="safety-confidence-line">
+                            <span>Confidence:</span>
+                            <strong id="safetyConfidenceValue">Low</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" id="toggleSafetyDetails" class="safety-details-toggle">
+                    <span>View Safety Details</span>
+                    <i class="fa-solid fa-chevron-down"></i>
+                </button>
+
+                <div id="safetyBreakdownList" class="safety-breakdown hidden"></div>
+            </div>
+
+            <div class="directions-container">
+                <h4>Turn-by-turn directions</h4>
+                <ol id="directionsList"></ol>
+            </div>
+
+            <button id="startNavigation" class="primary-button">
+                <i class="fa-solid fa-location-arrow"></i>
+                Start Navigation
+            </button>
+
+            <div class="guardian-section" id="guardianSection">
+                <div>
+                    <h4>Journey Guardian</h4>
+                    <p>Share your journey progress.</p>
+                </div>
+
+                <label class="switch">
+                    <input type="checkbox" id="shareJourney">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <button id="copyJourneyLink" class="secondary-button" disabled>
+                <i class="fa-solid fa-copy"></i>
+                Copy Journey Link
+            </button>
+
+            <button id="shareJourneyWhatsApp" class="secondary-button" disabled>
+                <i class="fa-brands fa-whatsapp"></i>
+                Share Link to Contacts
+            </button>
+        </section>
+
+        <!-- Safety / Nearby Places Panel -->
+        <div id="panelOverlay" class="panel-overlay"></div>
+
+        <aside id="safetyPanel" class="safety-panel">
+            <div class="panel-header">
+                <div>
+                    <span class="eyebrow">LOCAL INFORMATION</span>
+                    <h2>Nearby Places</h2>
+                    <p id="safetyAreaName">Choose a category to view nearby places</p>
+                </div>
+
+                <button id="closeSafetyPanel" class="close-button" aria-label="Close panel">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="safetyContent">
+                <p class="empty-message">Select a safety area on the map.</p>
+            </div>
+        </aside>
+
+        <!-- Alert -->
+        <div id="alertBanner" class="alert-banner hidden">
+            <div class="alert-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div class="alert-content">
+                <strong>Navigation Alert</strong>
+                <p id="alertMessage"></p>
+            </div>
+            <button id="recalculateRoute" class="alert-action">Recalculate</button>
+            <button type="button" id="toggleBuzzerMute" class="alert-close" title="Mute/unmute buzzer" aria-label="Mute/unmute buzzer">
+                <i class="fa-solid fa-volume-high"></i>
+            </button>
+            <button id="dismissAlert" class="alert-close" aria-label="Dismiss alert">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- Toast -->
+        <div id="toast" class="toast"></div>
+
+        <!-- Simple Turn-by-Turn Navigation Banner -->
+        <div id="navHudBanner" class="nav-hud hidden" aria-live="polite">
+            <div class="nav-hud-main">
+                <i id="navHudIcon" class="fa-solid fa-arrow-turn-up"></i>
+                <div>
+                    <strong id="navHudInstruction">Start your journey</strong>
+                    <small id="navHudSub">-- km left · ETA --</small>
+                </div>
+            </div>
+            <button type="button" id="navHudStop">Stop</button>
+        </div>
+
+        <!-- Navigation status -->
+        <div id="navigationStatus" class="navigation-status hidden">
+            <span class="live-dot"></span>
+            Navigation active
+            <button id="stopNavigation">Stop</button>
+        </div>
+
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{{ url_for('static', filename='app.js', v='20261231') }}"></script>
+
+</body>
+</html>
