@@ -1,6 +1,8 @@
 from flask import Flask, render_template, jsonify, request
 from pathlib import Path
 from datetime import datetime, timezone
+import os
+import copy
 import json
 import secrets
 import threading
@@ -213,6 +215,26 @@ def stop_journey(journey_id):
     return response
 
 
+# @app.get("/api/journeys/<journey_id>")
+# def get_journey(journey_id):
+#     """Fetch current status and coordinates for a shared journey."""
+#     if not journey_id or len(journey_id) > 100:
+#         return jsonify({"active": False, "ended": True, "message": "Journey sharing has ended"}), 400
+
+#     with JOURNEY_LOCK:
+#         _cleanup_journeys()
+#         record = JOURNEYS.get(journey_id)
+#         if not record:
+#             response = jsonify({"active": False, "ended": True, "message": "Journey sharing has ended"})
+#             response.headers["Cache-Control"] = "no-store"
+#             return response, 404
+
+#         snapshot = dict(record)
+
+#     response = jsonify(snapshot)
+#     response.headers["Cache-Control"] = "no-store"
+#     return response
+
 @app.get("/api/journeys/<journey_id>")
 def get_journey(journey_id):
     """Fetch current status and coordinates for a shared journey."""
@@ -227,13 +249,11 @@ def get_journey(journey_id):
             response.headers["Cache-Control"] = "no-store"
             return response, 404
 
-        snapshot = dict(record)
+        snapshot = copy.deepcopy(record)
 
     response = jsonify(snapshot)
     response.headers["Cache-Control"] = "no-store"
     return response
-
-
 @app.route("/api/safety")
 def get_safety_data():
     """Return the local verified safety dataset."""
@@ -517,7 +537,7 @@ def server_error(error):
 
 if __name__ == "__main__":
     app.run(
-        host="127.0.0.1",
-        port=5000,
-        debug=True
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT",5000)),
+        debug=False,
     )
